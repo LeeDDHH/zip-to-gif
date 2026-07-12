@@ -13,14 +13,7 @@ import { createCanvas, loadImage } from "canvas";
 /**
  * GIF 프레임으로 사용할 이미지 확장자입니다.
  */
-const supportedImageExtensions = new Set([
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".webp",
-  ".bmp",
-  ".tiff",
-]);
+const supportedImageExtensions = new Set([".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff"]);
 
 /**
  * 파일명을 숫자까지 고려해 자연 정렬합니다.
@@ -45,7 +38,7 @@ const collator = new Intl.Collator(undefined, {
  * @param {string} zipPath
  * @returns {string}
  */
-function createDefaultOutputPath(zipPath) {
+export function createDefaultOutputPath(zipPath) {
   const parsedPath = path.parse(zipPath);
 
   return path.join(parsedPath.dir, `${parsedPath.name}.gif`);
@@ -57,7 +50,7 @@ function createDefaultOutputPath(zipPath) {
  * @param {string} directory
  * @returns {string[]}
  */
-function getImageFiles(directory) {
+export function getImageFiles(directory) {
   const results = [];
 
   /**
@@ -85,10 +78,7 @@ function getImageFiles(directory) {
       const extension = path.extname(entry.name).toLowerCase();
 
       // 지원하는 이미지이면서 macOS 메타데이터 파일이 아닌 경우만 추가합니다.
-      if (
-        supportedImageExtensions.has(extension) &&
-        !entry.name.startsWith("._")
-      ) {
+      if (supportedImageExtensions.has(extension) && !entry.name.startsWith("._")) {
         results.push(fullPath);
       }
     }
@@ -112,7 +102,7 @@ function getImageFiles(directory) {
  * @param {boolean} recursive
  * @returns {string[]}
  */
-function getZipFiles(directory, recursive = false) {
+export function getZipFiles(directory, recursive = false) {
   const results = [];
 
   /**
@@ -144,9 +134,7 @@ function getZipFiles(directory, recursive = false) {
 
   walk(directory);
 
-  return results.sort((fileA, fileB) =>
-    collator.compare(fileA, fileB),
-  );
+  return results.sort((fileA, fileB) => collator.compare(fileA, fileB));
 }
 
 /**
@@ -174,16 +162,8 @@ function waitForOutput(encoderStream, outputStream) {
  * @param {number} targetWidth
  * @param {number} targetHeight
  */
-function calculateContainRect(
-  sourceWidth,
-  sourceHeight,
-  targetWidth,
-  targetHeight,
-) {
-  const scale = Math.min(
-    targetWidth / sourceWidth,
-    targetHeight / sourceHeight,
-  );
+export function calculateContainRect(sourceWidth, sourceHeight, targetWidth, targetHeight) {
+  const scale = Math.min(targetWidth / sourceWidth, targetHeight / sourceHeight);
 
   const width = Math.round(sourceWidth * scale);
   const height = Math.round(sourceHeight * scale);
@@ -210,13 +190,7 @@ function calculateContainRect(
  * @param {boolean} options.overwrite
  * @returns {Promise<"created" | "skipped">}
  */
-async function createGif({
-  zipPath,
-  outputPath,
-  delay = 500,
-  loop = 0,
-  overwrite = false,
-}) {
+export async function createGif({ zipPath, outputPath, delay = 500, loop = 0, overwrite = false }) {
   if (!fs.existsSync(zipPath)) {
     throw new Error(`ZIP 파일을 찾을 수 없습니다: ${zipPath}`);
   }
@@ -237,9 +211,7 @@ async function createGif({
   });
 
   // ZIP 압축을 풀 임시 디렉터리입니다.
-  const temporaryDirectory = fs.mkdtempSync(
-    path.join(os.tmpdir(), "zip-to-gif-"),
-  );
+  const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "zip-to-gif-"));
 
   try {
     const zip = new AdmZip(zipPath);
@@ -249,9 +221,7 @@ async function createGif({
     const imageFiles = getImageFiles(temporaryDirectory);
 
     if (imageFiles.length === 0) {
-      throw new Error(
-        `ZIP 안에 지원되는 이미지가 없습니다: ${zipPath}`,
-      );
+      throw new Error(`ZIP 안에 지원되는 이미지가 없습니다: ${zipPath}`);
     }
 
     console.log(`\n변환 시작: ${path.basename(zipPath)}`);
@@ -259,10 +229,7 @@ async function createGif({
 
     imageFiles.forEach((imageFile, index) => {
       const frameNumber = String(index + 1).padStart(3, "0");
-      const relativePath = path.relative(
-        temporaryDirectory,
-        imageFile,
-      );
+      const relativePath = path.relative(temporaryDirectory, imageFile);
 
       console.log(`  ${frameNumber}: ${relativePath}`);
     });
@@ -272,17 +239,13 @@ async function createGif({
      *
      * autoOrient()는 EXIF 회전 정보를 실제 픽셀 방향에 반영합니다.
      */
-    const firstMetadata = await sharp(imageFiles[0])
-      .autoOrient()
-      .metadata();
+    const firstMetadata = await sharp(imageFiles[0]).autoOrient().metadata();
 
     const width = firstMetadata.width;
     const height = firstMetadata.height;
 
     if (!width || !height) {
-      throw new Error(
-        `첫 이미지의 크기를 확인할 수 없습니다: ${imageFiles[0]}`,
-      );
+      throw new Error(`첫 이미지의 크기를 확인할 수 없습니다: ${imageFiles[0]}`);
     }
 
     console.log(`GIF 크기: ${width}x${height}`);
@@ -301,10 +264,7 @@ async function createGif({
 
     encoderStream.pipe(outputStream);
 
-    const outputCompleted = waitForOutput(
-      encoderStream,
-      outputStream,
-    );
+    const outputCompleted = waitForOutput(encoderStream, outputStream);
 
     encoder.start();
 
@@ -324,10 +284,7 @@ async function createGif({
        * 이렇게 하면 JPEG, WebP, TIFF 등의 입력도 canvas가
        * 일관된 방식으로 읽을 수 있습니다.
        */
-      const pngBuffer = await sharp(imageFile)
-        .autoOrient()
-        .png()
-        .toBuffer();
+      const pngBuffer = await sharp(imageFile).autoOrient().png().toBuffer();
 
       const image = await loadImage(pngBuffer);
 
@@ -346,23 +303,12 @@ async function createGif({
       context.fillStyle = "#ffffff";
       context.fillRect(0, 0, width, height);
 
-      const drawRect = calculateContainRect(
-        image.width,
-        image.height,
-        width,
-        height,
-      );
+      const drawRect = calculateContainRect(image.width, image.height, width, height);
 
       /**
        * 원본 비율을 유지하면서 캔버스 중앙에 이미지를 그립니다.
        */
-      context.drawImage(
-        image,
-        drawRect.x,
-        drawRect.y,
-        drawRect.width,
-        drawRect.height,
-      );
+      context.drawImage(image, drawRect.x, drawRect.y, drawRect.width, drawRect.height);
 
       /**
        * Canvas의 2D Context 자체를 프레임으로 추가합니다.
@@ -405,7 +351,7 @@ async function createGif({
  * @param {boolean} recursive
  * @returns {string[]}
  */
-function resolveZipFiles(inputPath, recursive) {
+export function resolveZipFiles(inputPath, recursive) {
   if (!fs.existsSync(inputPath)) {
     throw new Error(`입력 경로를 찾을 수 없습니다: ${inputPath}`);
   }
@@ -414,9 +360,7 @@ function resolveZipFiles(inputPath, recursive) {
 
   if (stat.isFile()) {
     if (path.extname(inputPath).toLowerCase() !== ".zip") {
-      throw new Error(
-        `입력 파일은 ZIP이어야 합니다: ${inputPath}`,
-      );
+      throw new Error(`입력 파일은 ZIP이어야 합니다: ${inputPath}`);
     }
 
     return [inputPath];
@@ -426,9 +370,7 @@ function resolveZipFiles(inputPath, recursive) {
     return getZipFiles(inputPath, recursive);
   }
 
-  throw new Error(
-    `파일 또는 디렉터리만 지정할 수 있습니다: ${inputPath}`,
-  );
+  throw new Error(`파일 또는 디렉터리만 지정할 수 있습니다: ${inputPath}`);
 }
 
 /**
@@ -439,7 +381,7 @@ function resolveZipFiles(inputPath, recursive) {
  * --recursive
  * --overwrite
  */
-function parseArguments() {
+export function parseArguments() {
   const argumentList = process.argv.slice(2);
 
   let inputPath;
@@ -483,12 +425,7 @@ function parseArguments() {
  * 프로그램의 메인 처리입니다.
  */
 async function main() {
-  const {
-    inputPath,
-    delay,
-    recursive,
-    overwrite,
-  } = parseArguments();
+  const { inputPath, delay, recursive, overwrite } = parseArguments();
 
   if (!inputPath) {
     console.error(`
@@ -512,9 +449,7 @@ async function main() {
   }
 
   if (!Number.isFinite(delay) || delay <= 0) {
-    throw new Error(
-      "--delay 값은 0보다 큰 숫자여야 합니다.",
-    );
+    throw new Error("--delay 값은 0보다 큰 숫자여야 합니다.");
   }
 
   const zipFiles = resolveZipFiles(inputPath, recursive);
@@ -552,13 +487,7 @@ async function main() {
       failedCount += 1;
 
       console.error(`\n변환 실패: ${path.basename(zipPath)}`);
-      console.error(
-        `원인: ${
-          error instanceof Error
-            ? error.message
-            : String(error)
-        }`,
-      );
+      console.error(`원인: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
@@ -572,12 +501,12 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(
-    `오류: ${
-      error instanceof Error ? error.message : String(error)
-    }`,
-  );
+const isMainModule = import.meta.url === `file://${process.argv[1]}`;
 
-  process.exit(1);
-});
+if (isMainModule) {
+  main().catch((error) => {
+    console.error(`오류: ${error instanceof Error ? error.message : String(error)}`);
+
+    process.exit(1);
+  });
+}
